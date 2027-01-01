@@ -126,6 +126,7 @@ class Run: Service(), LocationListener {
         if(seconds>0){
             Log.edit(date){
                 it.array("runs").put(JSONObject().put("s",seconds).put("m",metres).put("list",splits))
+                it.put("done",true)
                 it.put("time",clock(seconds)).put("km",String.format(Locale.US,"%.2f",metres/1000))
             }
         }
@@ -168,3 +169,4 @@ class Run: Service(), LocationListener {
         super.onDestroy()
     }
 }
+

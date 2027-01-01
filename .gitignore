@@ -6,3 +6,7 @@
 *.keystore
 *.apk
 /.idea/
+
+*.p12
+*.pfx
+*signing-password*

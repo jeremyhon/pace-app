@@ -6,6 +6,7 @@ import android.graphics.*
 import android.os.*
 import android.webkit.*
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
@@ -36,9 +37,13 @@ val lime=Color(0xffcefa9b)
 class Main:ComponentActivity(){
     override fun onCreate(b:Bundle?){
         super.onCreate(b)
+        enableEdgeToEdge(
+            statusBarStyle=androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),
+            navigationBarStyle=androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)
+        )
         Log.init(this)
         setContent{
-            MaterialTheme(colorScheme=lightColorScheme(primary=ink,onSurface=ink,background=Color(0xfff2f5f0))){
+            MaterialTheme(colorScheme=lightColorScheme(primary=ink,onSurface=ink,surface=Color.White,secondaryContainer=Color(0xffe1eee7),onSecondaryContainer=ink,background=Color(0xfff2f5f0))){
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
                     Box(Modifier.safeDrawingPadding()){Home()}
                 }
@@ -59,32 +64,62 @@ class Main:ComponentActivity(){
                 confirmButton={TextButton(onClick={Log.edit(date){it.put("rev",remote.getInt("rev"))};Log.conflict=null}){Text("Keep phone")}},
                 dismissButton={TextButton(onClick={Log.write(remote);Log.conflict=null;Log.sync()}){Text("Keep cloud")}})
         }
+        var coaching by rememberSaveable{mutableStateOf(false)}
+        val plan=Log.plans.optJSONObject(d)
+        val steps=plan?.optJSONArray("plan")?:JSONArray()
+        val stages=routine((1 until steps.length()).map{steps.getString(it)}).takeWhile{it.name!="2.4 km run"}
+        if(coaching){Coach(d,v,stages){coaching=false};return}
         Column(Modifier.padding(horizontal=14.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                Text("/// Pace",fontWeight=FontWeight.Black,fontSize=26.sp)
-                TextButton(onClick={login=true}){Text(if(Log.origin.isEmpty())"Connect Pace" else "Account")}
-                TextButton(onClick={Log.sync()},enabled=!Log.busy&&Log.origin.isNotEmpty()){Text("Sync")}
+                Text("/// Pace",fontWeight=FontWeight.Black,fontSize=25.sp)
+                var menu by remember{mutableStateOf(false)}
+                Box{
+                    TextButton(onClick={if(Log.origin.isEmpty())login=true else menu=true}){
+                        Text(if(Log.origin.isEmpty())"Connect Pace" else when(Log.status){
+                            "Synced"->"✓  Synced  ▾"
+                            "Syncing…"->"Syncing…"
+                            "Saved on device"->"On device  ▾"
+                            else->"Check sync  ▾"
+                        })
+                    }
+                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                        DropdownMenuItem(text={Text(Log.status)},onClick={},enabled=false)
+                        DropdownMenuItem(text={Text("Sync now")},onClick={menu=false;Log.sync()},enabled=!Log.busy)
+                        DropdownMenuItem(text={Text("Account & programme")},onClick={menu=false;login=true})
+                    }
+                }
             }
-            Text(Log.status,fontSize=13.sp)
+            TabRow(tab,containerColor=Color.Transparent,contentColor=ink){
+                listOf("Workout","Meals","History").forEachIndexed{i,label->Tab(tab==i,{tab=i},text={Text(label,fontWeight=if(tab==i)FontWeight.Bold else FontWeight.Normal)})}
+            }
             if(Run.active)Live()
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                TextButton(onClick={d=LocalDate.parse(d).minusDays(1).toString()}){Text("‹",fontSize=25.sp)}
-                Heading(d)
-                TextButton(onClick={d=today()}){Text("Today")}
-                TextButton(onClick={d=LocalDate.parse(d).plusDays(1).toString()}){Text("›",fontSize=25.sp)}
+            if(tab!=2){
+                val date=LocalDate.parse(d)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                    TextButton(onClick={d=date.minusDays(1).toString()}){Text("‹",fontSize=27.sp)}
+                    TextButton(onClick={
+                        android.app.DatePickerDialog(this@Main,{_,y,m,day->d=LocalDate.of(y,m+1,day).toString()},date.year,date.monthValue-1,date.dayOfMonth).show()
+                    }){Text((if(d==today())"Today · " else "")+date.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM")),fontSize=16.sp,fontWeight=FontWeight.Bold)}
+                    if(d!=today())TextButton(onClick={d=today()}){Text("Today")}
+                    TextButton(onClick={d=date.plusDays(1).toString()}){Text("›",fontSize=27.sp)}
+                }
             }
-            TabRow(tab){listOf("Workout","Meals","History").forEachIndexed{i,label->Tab(tab==i,{tab=i},text={Text(label)})}}
             key(tab,d){
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     when(tab){
-                        0->Workout(d,v)
+                        0->Workout(d,v,stages){coaching=true}
                         1->Meals(d,v)
                         else->{
-                            if(Log.dates().isEmpty())Text("Completed runs, meals and results appear here.")
+                            val days=Log.dates()
+                            val km=days.sumOf{Log.day(it).optDouble("km",0.0)}
+                            Banner("ALL TIME","Training history",days.count{Log.day(it).optBoolean("done")}.toString()+" sessions  ·  "+String.format(java.util.Locale.US,"%.2f km",km))
+                            if(days.isEmpty())Text("Completed runs, meals and results appear here.")
                             for(date in Log.dates()){
                                 val x=Log.day(date)
                                 Panel{
-                                    Heading(date+if(x.optBoolean("done"))"  ✓" else "")
+                                    Text(date,fontSize=13.sp)
+                                    Heading((Log.plans.optJSONObject(date)?.optJSONArray("plan")?.optString(0)?:"Training")+if(x.optBoolean("done"))"  ✓" else "")
+                                    if(x.setLog().length()>0)Text(x.setLog().length().toString()+" stages logged")
                                     Text(listOf("km" to " km","time" to "","weight" to " kg","push" to " push-ups","sit" to " sit-ups").mapNotNull{(k,u)->x.optString(k).takeIf{it.isNotBlank()}?.plus(u)}.joinToString(" · "))
                                     Row{
                                         TextButton(onClick={d=date;tab=0}){Text("Workout")}
@@ -98,29 +133,64 @@ class Main:ComponentActivity(){
             }
         }
     }
-    @Composable fun Workout(d:String,v:JSONObject){
+    @Composable fun Workout(d:String,v:JSONObject,stages:List<Station>,startCoach:()->Unit){
         val plan=Log.plans.optJSONObject(d)
         val steps=plan?.optJSONArray("plan")?:JSONArray()
-        Surface(color=ink,shape=MaterialTheme.shapes.extraLarge,modifier=Modifier.fillMaxWidth()){
-            Column(Modifier.padding(22.dp)){
-                Text(if(v.optBoolean("done"))"COMPLETE" else "IPPT   /   30 MIN",color=lime)
-                Text(steps.optString(0,"Training log"),fontSize=29.sp,fontWeight=FontWeight.Bold,color=Color.White)
-            }
+        val seq=plan?.optJSONArray("seq")?:JSONArray()
+        val runs=v.array("runs")
+        val completed=v.optBoolean("done")
+        val count=v.setLog().length()
+        val guided=stages.isNotEmpty()&&(seq.length()==0||steps.optString(0).startsWith("IPPT"))
+        val summary=when{
+            runs.length()>0->v.optString("km")+" km   ·   "+v.optString("time")+"   ·   "+pace(runs.getJSONObject(runs.length()-1).optInt("s"),runs.getJSONObject(runs.length()-1).optDouble("m",0.0))+"/km"
+            guided->"$count / "+stages.size+" stages   ·   "+v.optInt("restLength",60)+" sec rest"
+            seq.length()>0->steps.optString(2).replace("|","  ·  ")
+            else->"Connect your site to load the training plan."
         }
-        Panel{
-            Heading("Session plan")
-            if(steps.length()==0)Text("Connect your private Pace site to load your programme.")
-            for(i in 1 until steps.length()){
-                val j=i-1
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Checkbox(v.array("steps").optBoolean(j),{checked->Log.edit(d){it.array("steps").put(j,checked)}})
-                    Text(steps.getString(i).replace("|","\n"))
+        Banner(when{completed->"IPPT   /   COMPLETE";count>0->"IPPT   /   IN PROGRESS";else->"IPPT   /   30 MIN"},steps.optString(0,"Training log"),summary)
+        if(guided&&count<stages.size&&!Run.active){
+            Primary(if(count==0)"Start workout" else "Resume  ·  "+stages[count].name,action=startCoach)
+        }
+        if(!Run.active&&seq.length()>0&&(!completed||(guided&&runs.length()==0)))Start(d,seq)
+        for(i in 0 until runs.length()){
+            val r=runs.getJSONObject(i)
+            Panel{
+                Heading("Run "+(i+1)+"  ·  "+clock(r.getInt("s"))+"  ·  "+r.getDouble("m").toInt()+" m")
+                Text("Average "+pace(r.getInt("s"),r.getDouble("m"))+"/km"+if(v.optString("effort").isNotBlank())"   ·   Effort "+v.optString("effort")+"/10" else "")
+                if(r.has("ascent"))Text("Ascent  ·  "+r.getInt("ascent")+" m")
+                if(v.optString("notes").isNotBlank())Text(v.optString("notes"))
+                val a=r.array("list")
+                for(j in 0 until a.length()){
+                    val x=a.getJSONObject(j)
+                    Text(x.getString("name")+" · "+clock(x.getInt("s"))+" · "+x.getDouble("m").toInt()+" m · "+pace(x.getInt("s"),x.getDouble("m"))+"/km")
                 }
             }
-            Text("Carbyne 415 Black · 4–41.5 kg in 1.5 kg steps",fontSize=13.sp)
         }
-        if(!Run.active)Start(d,plan?.optJSONArray("seq")?:JSONArray())
+        SetHistory(d,v,stages,startCoach)
+        if(steps.length()>1)Panel{
+            var expanded by rememberSaveable{mutableStateOf(!completed)}
+            TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Session plan  −" else "View original plan  +")}
+            if(expanded)for(i in 1 until steps.length()){
+                val parts=steps.getString(i).split('|')
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Text(if(v.array("steps").optBoolean(i-1))"✓" else i.toString().padStart(2,'0'),Modifier.width(38.dp),fontWeight=FontWeight.Bold,color=ink)
+                    Column{
+                        Text(parts.first(),fontWeight=FontWeight.SemiBold)
+                        Text(parts.getOrNull(1).orEmpty(),fontSize=14.sp,color=Color(0xff526b63))
+                    }
+                }
+                if(i<steps.length()-1)HorizontalDivider(color=Color(0xffe6ede9))
+            }
+        }
+        if(!Run.active&&(seq.length()==0||(completed&&(!guided||runs.length()>0)))){
+            var extra by rememberSaveable{mutableStateOf(false)}
+            OutlinedButton(onClick={extra=!extra},modifier=Modifier.fillMaxWidth()){Text(if(extra)"Hide GPS options" else if(runs.length()>0)"Record another run" else "Start a separate GPS run")}
+            if(extra)Start(d,seq)
+        }
         Panel{
+            var expanded by rememberSaveable{mutableStateOf(false)}
+            TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Hide results  −" else "Weight, effort & manual results  +")}
+            if(expanded){
             Heading("Results")
             for((k,title) in listOf("km" to "Distance (km)","time" to "Time (mm:ss)","push" to "Push-ups","sit" to "Sit-ups","weight" to "Weight (kg)","effort" to "Effort / 10","notes" to "Sets, load and notes")){
                 Field(title,v.optString(k)){s->Log.edit(d){it.put(k,s)}}
@@ -128,17 +198,6 @@ class Main:ComponentActivity(){
             val done=v.optBoolean("done")
             Button(onClick={Log.edit(d){it.put("done",!done)}}){Text(if(done)"Undo completion" else "Complete workout")}
         }
-        val runs=v.array("runs")
-        for(i in 0 until runs.length()){
-            val r=runs.getJSONObject(i)
-            Panel{
-                Heading("Run · "+clock(r.getInt("s"))+" · "+r.getDouble("m").toInt()+" m")
-                val a=r.array("list")
-                for(j in 0 until a.length()){
-                    val x=a.getJSONObject(j)
-                    Text(x.getString("name")+" · "+clock(x.getInt("s"))+" · "+x.getDouble("m").toInt()+" m · "+pace(x.getInt("s"),x.getDouble("m"))+"/km")
-                }
-            }
         }
     }
     @Composable fun Start(d:String,seq:JSONArray){
@@ -153,17 +212,20 @@ class Main:ComponentActivity(){
             }else Log.status="Allow precise location for GPS"
         }
         Panel{
-            Heading("GPS run")
+            var options by rememberSaveable{mutableStateOf(false)}
+            TextButton(onClick={options=!options}){Text((listOf("Scheduled intervals","Open run","2.4 km test")[mode])+if(audio)"  ·  Voice on  ▾" else "  ·  Voice off  ▾")}
+            if(options){
             listOf("Scheduled intervals","Open run","2.4 km test").forEachIndexed{i,t->
                 if(i!=0||seq.length()>0)Row(verticalAlignment=Alignment.CenterVertically){RadioButton(mode==i,{mode=i});Text(t)}
             }
             Field("Target pace (m:ss / km, optional)",target){target=it}
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(audio,{audio=it});Text("Spoken cues and countdowns")}
-            Button(onClick={
+            }
+            Button(modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),onClick={
                 val p=mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION)
                 if(Build.VERSION.SDK_INT>=33)p.add(Manifest.permission.POST_NOTIFICATIONS)
                 permissions.launch(p.toTypedArray())
-            },enabled=target.isBlank()||target.matches(Regex("[0-9]{1,2}:[0-5][0-9]"))){Text("Start GPS run")}
+            },enabled=target.isBlank()||target.matches(Regex("[0-9]{1,2}:[0-5][0-9]"))){Text(if(seq.optJSONObject(0)?.optInt("m")==2400&&mode==0)"Start 2.4 km test" else "Start GPS run")}
             Text("Wait for a GPS fix before locking your screen.",fontSize=13.sp)
         }
     }
@@ -312,3 +374,4 @@ class Main:ComponentActivity(){
         }
     }
 }
+
