@@ -7,11 +7,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
-    <application android:label="Pace" android:allowBackup="false" android:usesCleartextTraffic="false"
+    <application android:label="Pace" android:icon="@drawable/pace" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTop">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.photos" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/meal_paths"/>
+        </provider>
         <service android:name=".Run" android:exported="false" android:foregroundServiceType="location"/>
     </application>
 </manifest>

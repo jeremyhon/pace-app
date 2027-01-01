@@ -187,7 +187,7 @@ class Main:ComponentActivity(){
         val images=item.array("photos")
         var preparing by remember{mutableStateOf(false)}
         val scope=rememberCoroutineScope()
-        val gallery=rememberLauncherForActivityResult(GetContent()){uri->
+        fun attach(uri:android.net.Uri?){
             if(uri!=null){
                 preparing=true
                 scope.launch{
@@ -209,6 +209,12 @@ class Main:ComponentActivity(){
                 }
             }
         }
+        val gallery=rememberLauncherForActivityResult(GetContent()){attach(it)}
+        val capture=remember{
+            val folder=java.io.File(cacheDir,"meal").apply{mkdirs()}
+            androidx.core.content.FileProvider.getUriForFile(this,packageName+".photos",java.io.File(folder,"capture.jpg"))
+        }
+        val camera=rememberLauncherForActivityResult(TakePicture()){ok->if(ok)attach(capture)}
         fun total(k:String)=(0 until meals.length()).sumOf{meals.getJSONObject(it).optDouble(k,0.0)}.toInt()
         Panel{
             Heading("Daily nutrition")
@@ -224,7 +230,10 @@ class Main:ComponentActivity(){
                     Photo(images.getString(i))
                     TextButton(onClick={images.remove(i);draft=item.toString()}){Text("Remove photo")}
                 }
-                TextButton(onClick={gallery.launch("image/*")}){Text("+ Add photo")}
+                Row{
+                    TextButton(onClick={try{camera.launch(capture)}catch(e:android.content.ActivityNotFoundException){Log.status="Camera unavailable"}}){Text("Take photo")}
+                    TextButton(onClick={gallery.launch("image/*")}){Text("Gallery")}
+                }
                 Row{
                     Button(onClick={
                         if(item.optString("kind").isBlank())item.put("kind","Snack")
