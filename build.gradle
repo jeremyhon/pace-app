@@ -10,7 +10,7 @@ android {
         applicationId 'app.pace.training'
         minSdk 29
         targetSdk 35
-        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
         versionName '0.1'
     }
     buildFeatures { compose true }
