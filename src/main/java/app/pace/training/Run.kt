@@ -13,7 +13,7 @@ class Run: Service(), LocationListener {
     companion object {
         var active by mutableStateOf(false)
         var paused by mutableStateOf(false)
-        var display by mutableStateOf("")
+        var runSummary by mutableStateOf("")
     }
     val handler=Handler(Looper.getMainLooper())
     val phases=mutableListOf<Phase>()
@@ -43,8 +43,8 @@ class Run: Service(), LocationListener {
         val open=PendingIntent.getActivity(this,1,Intent(this,Main::class.java),PendingIntent.FLAG_IMMUTABLE)
         val b=Notification.Builder(this,"runs").setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(if(paused)"Pace · Paused" else "Pace · "+phases.firstOrNull()?.name)
-            .setContentText(display).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .setStyle(Notification.BigTextStyle().bigText(display))
+            .setContentText(runSummary).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .setStyle(Notification.BigTextStyle().bigText(runSummary))
         for(cmd in listOf(if(paused)"Resume" else "Pause","Finish")){
             val action=PendingIntent.getService(this,2,Intent(this,Run::class.java).setAction(cmd),PendingIntent.FLAG_IMMUTABLE)
             b.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,cmd,action).build())
@@ -66,7 +66,7 @@ class Run: Service(), LocationListener {
                 if(phases.isEmpty())phases.add(Phase("Open run"))
                 active=true
                 paused=false
-                display="Waiting for GPS"
+                runSummary="Waiting for GPS"
                 notifications.createNotificationChannel(NotificationChannel("runs","Active runs",NotificationManager.IMPORTANCE_LOW))
                 startForeground(41,notification())
                 wake=getSystemService(PowerManager::class.java)!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Pace:Run").apply{acquire(4*3600000L)}
@@ -153,7 +153,7 @@ class Run: Service(), LocationListener {
                 }
                 if(!active)return
                 val remaining=when{f.seconds>0->clock(left.coerceAtLeast(0));f.metres>0->"$left m";else->""}
-                display=f.name+" "+remaining+" · "+clock(seconds)+"\n"+metres.toInt()+" m · "+current+"/km · avg "+pace(seconds,metres)+"/km"+if(now()-lastFix>15000)" · GPS lost" else ""
+                runSummary=f.name+" "+remaining+" · "+clock(seconds)+"\n"+metres.toInt()+" m · "+current+"/km · avg "+pace(seconds,metres)+"/km"+if(now()-lastFix>15000)" · GPS lost" else ""
             }
             notifications.notify(41,notification())
             handler.postDelayed(this,1000)

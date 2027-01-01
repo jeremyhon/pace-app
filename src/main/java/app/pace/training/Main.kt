@@ -170,7 +170,7 @@ class Main:ComponentActivity(){
     @Composable fun Live(){
         Panel{
             Heading(if(Run.paused)"Paused" else "Live run")
-            Text(Run.display)
+            Text(Run.runSummary)
             Row{
                 for(cmd in listOf(if(Run.paused)"Resume" else "Pause","Split","Finish")){
                     TextButton(onClick={startService(Intent(this@Main,Run::class.java).setAction(cmd))}){Text(cmd)}
