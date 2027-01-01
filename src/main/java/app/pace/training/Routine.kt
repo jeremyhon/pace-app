@@ -10,8 +10,8 @@ data class Station(
         sets>1->"Set $set of $sets"
         else->"Single stage"
     }
-    val side get()=description.contains("side")||name.contains("One-arm")
-    val cue get()=when(name){
+    val side get()=description.contains("side")||fullName(name).contains("single-arm")
+    val cue get()=when(oldName(name)){
         "Push-ups"->"Keep your body straight. Lower under control and fully extend your arms."
         "Sit-ups"->"Keep your feet planted. Return your shoulders to the mat each rep."
         "Rows","One-arm row"->"Pull toward your hip. Complete both sides before logging one set."
@@ -29,7 +29,7 @@ data class Station(
 fun routine(rows:List<String>):List<Station>{
     val circuit=rows.firstOrNull()?.startsWith("Two rounds|")==true
     val all=rows.flatMapIndexed { idx, row ->
-        val n=row.substringBefore('|')
+        val n=fullName(row.substringBefore('|'))
         val desc=row.substringAfter('|',"")
         val weight=Regex("([0-9.]+) kg").find(desc)?.groupValues?.get(1)?.toDouble()
         val mult=Regex("""^(\d+) × (\d+)(?![\d.]| kg)""").find(desc)

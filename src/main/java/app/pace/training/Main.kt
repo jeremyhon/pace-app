@@ -175,8 +175,9 @@ class Main:ComponentActivity(){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text(if(v.array("steps").optBoolean(i-1))"✓" else i.toString().padStart(2,'0'),Modifier.width(38.dp),fontWeight=FontWeight.Bold,color=ink)
                     Column{
-                        Text(parts.first(),fontWeight=FontWeight.SemiBold)
+                        Text(fullName(parts.first()),fontWeight=FontWeight.SemiBold)
                         Text(parts.getOrNull(1).orEmpty(),fontSize=14.sp,color=Color(0xff526b63))
+                        FormGuide(parts.first())
                     }
                 }
                 if(i<steps.length()-1)HorizontalDivider(color=Color(0xffe6ede9))

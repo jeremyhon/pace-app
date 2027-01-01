@@ -71,7 +71,7 @@ fun JSONObject.line():String{
         for(i in 0 until log.length()){
             val entry=log.getJSONObject(i)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                Text(entry.optString("name"),Modifier.weight(1f),fontSize=14.sp)
+                Text(fullName(entry.optString("name")),Modifier.weight(1f),fontSize=14.sp)
                 Text(entry.line(),fontWeight=FontWeight.SemiBold,fontSize=14.sp)
             }
         }
@@ -113,12 +113,12 @@ fun JSONObject.line():String{
         onDispose{view.keepScreenOn=old}
     }
     key(i,rest>0){
-        val prev=(i-1 downTo 0).mapNotNull{v.logged(it)}.firstOrNull{it.optString("name")==stage.name&&!it.optBoolean("skipped")}
+        val prev=(i-1 downTo 0).mapNotNull{v.logged(it)}.firstOrNull{fullName(it.optString("name"))==stage.name&&!it.optBoolean("skipped")}
         val previousSession=remember(d,stage.name){
             Log.dates().asSequence().filter{it<d}.mapNotNull{date->
                 val entries=Log.day(date).setLog()
                 (entries.length()-1 downTo 0).mapNotNull{entries.optJSONObject(it)}.firstOrNull{
-                    it.optString("name")==stage.name&&!it.optBoolean("skipped")
+                    fullName(it.optString("name"))==stage.name&&!it.optBoolean("skipped")
                 }?.let{date to it}
             }.firstOrNull()
         }
@@ -167,7 +167,8 @@ fun JSONObject.line():String{
             }else{
                 Banner(stage.label.uppercase(),stage.name,if(stage.half)"Half your test result · $target reps" else stage.description)
                 Panel{
-                    if(stage.cue.isNotBlank())Text(stage.cue,fontSize=15.sp)
+                    FormGuide(stage.name,stage.set==1&&stage.round<2)
+                    if(stage.cue.isNotBlank()&&stage.load==null&&stage.name!="Bodyweight reverse lunge")Text(stage.cue,fontSize=15.sp)
                     if(prev!=null)Text("Last set  ·  "+prev.line(),fontSize=14.sp,fontWeight=FontWeight.Bold)
                     else if(previousSession!=null)Text("Last time  ·  "+previousSession.first+"  ·  "+previousSession.second.line(),fontSize=14.sp)
                     if(stage.seconds>0){

@@ -38,4 +38,15 @@ class RoutineTest {
         assertEquals(41.5,weightAt(26),0.0)
         assertEquals(11.5,weightAt(5),0.0)
     }
+    @Test fun legacyLabelsAndFullNamesAgree(){
+        val row=fullName("Rows")
+        assertEquals(row,fullName("One-arm row"))
+        assertEquals(row,fullName(row))
+        val a=routine(listOf("One-arm row|3 × 10 each · 13 kg"))
+        assertEquals(a,routine(listOf(row+"|3 × 10 each · 13 kg")))
+        assertTrue(a.first().side)
+        assertTrue(a.first().cue.isNotEmpty())
+        assertEquals(3,a.size)
+        assertEquals("Forearm plank",routine(listOf("Plank|30 sec")).single().name)
+    }
 }
